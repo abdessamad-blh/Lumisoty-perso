@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Tile Recall</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+<style>
+:root{--accent:#5ee0c1;--tile:#2a3b52;--lit:#5ee0c1}
+.board{display:grid;gap:8px;width:min(92vw,420px,calc(100% - 8px));aspect-ratio:1;max-width:100%;perspective:900px;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s}
+.board.enter{transform:scale(.85) rotate(-4deg);opacity:0}
+.tile{position:relative;border:0;padding:0;background:none;cursor:pointer;transform-style:preserve-3d;transition:transform .38s cubic-bezier(.3,1.4,.5,1)}
+.tile .f,.tile .b{position:absolute;inset:0;border-radius:12px;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.tile .f{background:var(--tile);box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.tile .b{transform:rotateY(180deg);background:var(--lit);box-shadow:inset 0 -4px 0 rgba(0,0,0,.18),0 0 18px rgba(94,224,193,.45)}
+.tile.on{transform:rotateY(180deg)}
+.tile.miss .b{background:var(--bad);box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
+.tile.ghost .b{background:transparent;border:3px dashed var(--lit);box-shadow:none}
+.info{text-align:center;color:var(--dim);margin:0;min-height:1.4em;font-weight:500}
+</style></head><body>
+<div class="app">
+  <div class="top"><a class="iconbtn" href="../index.html" aria-label="Back to games">‹</a>
+    <div class="stats"><div class="stat">TRIAL<b id="trial">1/12</b></div><div class="stat">TILES<b id="tiles">3</b></div><div class="stat">SCORE<b id="score">0</b></div></div>
+    <button class="iconbtn" id="mute" type="button"></button></div>
+  <div class="stage" id="stage"><div class="board" id="board"></div><div class="toast" id="toast"></div></div>
+  <p class="info" id="info">&nbsp;</p>
+</div>
+<script src="../shared.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),board=$('board'),stage=$('stage'),TRIALS=12;
+Brain.muteButton($('mute'));
+let S=null;const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const sizeFor=k=>Math.min(7,Math.max(3,Math.ceil(Math.sqrt(k*2.3))));
+async function trial(){if(S.i>=TRIALS)return finish();
+  const k=S.k,n=sizeFor(k);$('trial').textContent=(S.i+1)+'/'+TRIALS;$('tiles').textContent=k;$('info').textContent='Watch the tiles';
+  board.classList.add('enter');await wait(160);
+  board.style.gridTemplateColumns=`repeat(${n},1fr)`;board.innerHTML='';const cells=[];
+  for(let i=0;i<n*n;i++){const b=document.createElement('button');b.type='button';b.className='tile';b.innerHTML='<span class="f"></span><span class="b"></span>';b.setAttribute('aria-label','Tile '+(i+1));board.appendChild(b);cells.push(b)}
+  const idx=[...cells.keys()].sort(()=>Math.random()-.5).slice(0,k),targets=new Set(idx);
+  requestAnimationFrame(()=>board.classList.remove('enter'));await wait(650);
+  idx.forEach((i,j)=>setTimeout(()=>cells[i].classList.add('on'),j*25));Brain.sfx.flip();
+  await wait(900+k*140);idx.forEach(i=>cells[i].classList.remove('on'));await wait(400);
+  $('info').textContent='Tap the '+k+' tiles that lit up';
+  let taps=0,hits=0,misses=0;const done=new Set();
+  await new Promise(res=>{cells.forEach((c,i)=>c.onclick=()=>{if(done.has(i)||taps>=k)return;done.add(i);taps++;
+    if(targets.has(i)){hits++;c.classList.add('on');Brain.tone(520+hits*70,.09,'triangle',.12)}
+    else{misses++;c.classList.add('on','miss');Brain.sfx.bad();Brain.vibrate(40)}
+    if(taps>=k)res()})});
+  cells.forEach(c=>c.onclick=null);
+  idx.forEach(i=>{if(!done.has(i))cells[i].classList.add('on','ghost')});
+  S.score+=hits*10*Math.max(1,k-2);$('score').textContent=S.score;
+  if(!misses){S.k=Math.min(20,k+1);S.perfect++;Brain.sfx.good();Brain.toast($('toast'),'Perfect! +1 tile');$('info').textContent='Perfect'}
+  else{S.k=Math.max(3,k-(misses>1?1:0));$('info').textContent=misses>1?'Two or more misses, one tile fewer':'One miss, same size next time'}
+  S.max=Math.max(S.max,k);S.i++;await wait(1100);trial()}
+function start(){S={i:0,k:3,score:0,perfect:0,max:3};$('score').textContent=0;trial()}
+function finish(){const r=Brain.best('tiles',S.score);r.isNew?Brain.sfx.win():Brain.sfx.end();$('info').innerHTML='&nbsp;';
+  Brain.panel(stage,{tag:r.isNew?'NEW BEST':'BEST '+r.best,title:'Done',big:S.score,text:`${S.perfect} perfect trials. You held up to ${S.max} tiles in memory.`,primary:['Play again',start],secondary:['All games',()=>location.href='../index.html']})}
+board.style.gridTemplateColumns='repeat(3,1fr)';board.innerHTML=Array(9).fill('<span class="tile"><span class="f"></span><span class="b"></span></span>').join('');
+Brain.panel(stage,{tag:'MEMORY',title:'Tile Recall',text:'Some tiles light up for a moment. Remember where they were, then tap them. Get it perfect and the next pattern adds a tile.',primary:['Start',start]});
+})();
+</script></body></html>

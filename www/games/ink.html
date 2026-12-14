@@ -1,0 +1,67 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Ink Clash</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+<style>
+:root{--accent:#ff8fb1}
+.q{color:var(--dim);text-align:center;margin:0;line-height:1.4}
+.q b{color:var(--ink)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}
+.lab{text-align:center;font-size:.75rem;letter-spacing:.14em;color:var(--dim);font-weight:700;margin-bottom:6px}
+.card{height:150px;border-radius:18px;background:#f6f3ea;display:grid;place-items:center;font-weight:700;font-size:clamp(1.6rem,8vw,2.4rem);letter-spacing:.03em;
+  box-shadow:0 6px 0 rgba(0,0,0,.35);transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .22s}
+.card.out{transform:translateX(-40px) rotate(-4deg);opacity:0}
+.card.in{transform:translateX(40px) rotate(4deg);opacity:0;transition:none}
+.stage.shake .pair{animation:shake .35s}
+.flash{position:absolute;inset:0;border-radius:18px;pointer-events:none;opacity:0;transition:opacity .35s}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.answers button{border:0;border-radius:16px;padding:18px 0;font:700 1.3rem var(--face);cursor:pointer;color:#1b1b1b;transition:transform .08s}
+.answers button:active{transform:scale(.95)}
+.no{background:#ff8f8f}.yes{background:#7fe0a8}
+.keys{color:var(--dim);font-size:.8rem;text-align:center;margin:0}
+</style></head><body>
+<div class="app">
+  <div class="top"><a class="iconbtn" href="../index.html" aria-label="Back to games">‹</a>
+    <div class="stats"><div class="stat">TIME<b id="time">0:45</b></div><div class="stat">SCORE<b id="score">0</b></div><div class="stat">×<b id="mult">1</b></div></div>
+    <button class="iconbtn" id="mute" type="button"></button></div>
+  <div class="stage" id="stage">
+    <div style="width:100%;display:flex;flex-direction:column;gap:18px">
+      <p class="q">Does the <b>meaning</b> on the left match the <b>ink color</b> on the right?</p>
+      <div class="pair"><div><div class="lab">MEANING</div><div class="card" id="left">RED</div></div><div><div class="lab">INK COLOR</div><div class="card" id="right">BLUE</div></div></div>
+    </div>
+    <div class="flash" id="flash"></div><div class="toast" id="toast"></div>
+  </div>
+  <div class="answers"><button class="no" id="no" type="button">No</button><button class="yes" id="yes" type="button">Yes</button></div>
+  <p class="keys">Keyboard: ← No · → Yes</p>
+</div>
+<script src="../shared.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),stage=$('stage');Brain.muteButton($('mute'));
+const C={RED:'#e2343f',BLUE:'#2f6fe0',GREEN:'#1f9d55',BLACK:'#1d1d1d',PURPLE:'#8a3fd1',ORANGE:'#ee7a12'};const NAMES=Object.keys(C);
+let S=null,raf=0;const pick=a=>a[Math.random()*a.length|0];
+function deal(first){const lvl=S?S.correct:0;const pool=NAMES.slice(0,Math.min(6,4+Math.floor(lvl/8)));
+  const meaning=pick(pool),match=Math.random()<.5,ink=match?meaning:pick(pool.filter(n=>n!==meaning));
+  const leftInk=lvl>10&&Math.random()<.5?C[pick(pool)]:'#1d1d1d';const rightWord=pick(pool);
+  S.cur={match};const L=$('left'),R=$('right');
+  const set=()=>{L.textContent=meaning;L.style.color=leftInk;R.textContent=rightWord;R.style.color=C[ink];
+    [L,R].forEach(c=>{c.classList.remove('out');c.classList.add('in');void c.offsetWidth;c.classList.remove('in')})};
+  if(first)set();else{[L,R].forEach(c=>c.classList.add('out'));setTimeout(set,180)}
+  S.shown=performance.now()}
+function answer(yes){if(!S||!S.running||S.lock)return;S.lock=true;setTimeout(()=>S.lock=false,190);const good=yes===S.cur.match;
+  const fl=$('flash');fl.style.background=good?'radial-gradient(circle,rgba(90,209,154,.25),transparent 70%)':'radial-gradient(circle,rgba(255,107,107,.3),transparent 70%)';fl.style.opacity=1;setTimeout(()=>fl.style.opacity=0,120);
+  if(good){S.correct++;S.streak++;S.mult=Math.min(5,1+Math.floor(S.streak/4));S.score+=20*S.mult+(performance.now()-S.shown<1200?5:0);Brain.sfx.good()}
+  else{S.wrong++;S.streak=0;S.mult=1;Brain.sfx.bad();Brain.vibrate(50);stage.classList.remove('shake');void stage.offsetWidth;stage.classList.add('shake')}
+  $('score').textContent=S.score;$('mult').textContent=S.mult;deal()}
+$('yes').addEventListener('pointerdown',e=>{e.preventDefault();answer(true)});$('no').addEventListener('pointerdown',e=>{e.preventDefault();answer(false)});
+addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();answer(true)}if(e.key==='ArrowLeft'){e.preventDefault();answer(false)}});
+function tick(now){const dt=Math.min(.05,(now-(S.last||now))/1000);S.last=now;if(S.running){S.t-=dt;$('time').textContent=Brain.fmt(S.t);if(S.t<=0)return finish()}raf=requestAnimationFrame(tick)}
+function start(){S={t:45,score:0,mult:1,streak:0,correct:0,wrong:0,running:true,last:0};$('score').textContent=0;$('mult').textContent=1;deal(true);cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}
+function finish(){S.running=false;cancelAnimationFrame(raf);const r=Brain.best('ink',S.score);r.isNew?Brain.sfx.win():Brain.sfx.end();
+  const acc=S.correct+S.wrong?Math.round(S.correct/(S.correct+S.wrong)*100):0;
+  Brain.panel(stage,{tag:r.isNew?'NEW BEST':'BEST '+r.best,title:'Time!',big:S.score,text:`${S.correct} correct, ${acc}% accuracy.`,primary:['Play again',start],secondary:['All games',()=>location.href='../index.html']})}
+Brain.onHide(()=>{if(S&&S.running){S.running=false;cancelAnimationFrame(raf);Brain.panel(stage,{title:'Paused',primary:['Resume',()=>{S.running=true;S.last=0;raf=requestAnimationFrame(tick)}]})}});
+Brain.panel(stage,{tag:'FOCUS',title:'Ink Clash',text:'Read the word on the left. Ignore what the right word says and look only at its ink. Same color? Tap Yes. Different? Tap No.',primary:['Start',start]});
+})();
+</script></body></html>

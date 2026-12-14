@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Sharpen</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
+<link rel="stylesheet" href="shared.css">
+<style>
+body{overflow-y:auto}
+.app{height:auto;min-height:100%;gap:18px;padding-bottom:20px}
+header{display:flex;justify-content:space-between;align-items:center;padding-top:8px}
+h1{margin:0;font-size:2.3rem;font-weight:700;letter-spacing:-.01em}
+h1 span{color:var(--accent)}
+.sub{margin:4px 0 0;color:var(--dim)}
+.streak{background:var(--card);border-radius:14px;padding:10px 14px;text-align:center;font-variant-numeric:tabular-nums;flex:none}
+.streak b{display:block;font-size:1.5rem;color:var(--accent);line-height:1}
+.streak small{color:var(--dim);font-size:.7rem;letter-spacing:.1em}
+.list{display:grid;gap:12px}
+.game{display:grid;grid-template-columns:72px 1fr auto;gap:14px;align-items:center;background:var(--card);border-radius:18px;padding:12px;color:var(--ink);text-decoration:none;
+  transition:transform .15s cubic-bezier(.2,.8,.2,1),background .15s;animation:fadeUp .45s cubic-bezier(.2,.8,.2,1) both}
+.game:active{transform:scale(.97)}
+@media (hover:hover){.game:hover{background:#28394f;transform:translateY(-2px)}}
+.ic{width:72px;height:72px;border-radius:16px;display:grid;place-items:center}
+.ic svg{width:48px;height:48px}
+.game h3{margin:0;font-size:1.15rem}
+.game .cat{font-size:.7rem;letter-spacing:.12em;font-weight:700;margin-bottom:2px}
+.game p{margin:2px 0 0;color:var(--dim);font-size:.85rem;line-height:1.3}
+.best{text-align:right;font-variant-numeric:tabular-nums;color:var(--dim);font-size:.7rem;letter-spacing:.08em}
+.best b{display:block;font-size:1.1rem;color:var(--ink);letter-spacing:0}
+footer{color:var(--dim);font-size:.8rem;text-align:center}
+</style></head><body>
+<div class="app">
+  <header><div><h1>Sharp<span>en</span></h1><p class="sub">A few minutes of training a day.</p></div>
+    <div class="streak"><b id="days">0</b><small>DAY STREAK</small></div></header>
+  <div class="list" id="list"></div>
+  <footer>Scores stay on this device.</footer>
+</div>
+<script src="shared.js"></script>
+<script>
+const GAMES=[
+ {id:'switchyard',href:'games/switchyard.html',name:'Switchyard',cat:'DIVIDED ATTENTION',col:'#7fe0a8',text:'Route every train to the house of its color.',
+  svg:'<path d="M6 40 H20 Q28 40 28 32 V16 Q28 8 36 8 H44" stroke="#1b2a20" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="28" cy="24" r="7" fill="#fff"/><rect x="34" y="30" width="12" height="10" rx="2" fill="#e6375f"/>'},
+ {id:'flock',href:'games/flock.html',name:'Flock',cat:'FOCUS',col:'#7fd3ff',text:'Which way is the middle bird facing?',
+  svg:'<g fill="#fff"><path d="M8 24 l8 -4 v8z"/><path d="M20 24 l8 -4 v8z" transform="rotate(180 24 24)"/><path d="M32 24 l8 -4 v8z"/></g>'},
+ {id:'tiles',href:'games/tiles.html',name:'Tile Recall',cat:'MEMORY',col:'#5ee0c1',text:'Remember which tiles lit up.',
+  svg:'<g><rect x="6" y="6" width="10" height="10" rx="2" fill="#1b3a33"/><rect x="19" y="6" width="10" height="10" rx="2" fill="#fff"/><rect x="32" y="6" width="10" height="10" rx="2" fill="#1b3a33"/><rect x="6" y="19" width="10" height="10" rx="2" fill="#fff"/><rect x="19" y="19" width="10" height="10" rx="2" fill="#1b3a33"/><rect x="32" y="19" width="10" height="10" rx="2" fill="#1b3a33"/><rect x="6" y="32" width="10" height="10" rx="2" fill="#1b3a33"/><rect x="19" y="32" width="10" height="10" rx="2" fill="#1b3a33"/><rect x="32" y="32" width="10" height="10" rx="2" fill="#fff"/></g>'},
+ {id:'ink',href:'games/ink.html',name:'Ink Clash',cat:'FOCUS',col:'#ff8fb1',text:'Does the meaning match the ink color?',
+  svg:'<rect x="4" y="12" width="18" height="24" rx="4" fill="#fff"/><rect x="26" y="12" width="18" height="24" rx="4" fill="#fff"/><rect x="8" y="22" width="10" height="4" rx="2" fill="#333"/><rect x="30" y="22" width="10" height="4" rx="2" fill="#2f6fe0"/>'},
+ {id:'bounce',href:'games/bounce.html',name:'Bounce Recall',cat:'MEMORY + LOGIC',col:'#c8a6ff',text:'Remember the bumpers and predict where the ball exits.',
+  svg:'<path d="M8 40 L24 24 L40 24" stroke="#fff" stroke-width="3" stroke-dasharray="3 4" fill="none"/><path d="M18 30 L30 18" stroke="#ffb547" stroke-width="5" stroke-linecap="round"/><circle cx="40" cy="24" r="5" fill="#fff"/>'}];
+const best=Brain.load('best',{});let sy=null;try{sy=JSON.parse(localStorage.getItem('switchyard')||'null')}catch(e){}
+const list=document.getElementById('list');
+GAMES.forEach((g,i)=>{const a=document.createElement('a');a.className='game';a.href=g.href;a.style.animationDelay=i*60+'ms';
+  const b=g.id==='switchyard'?(sy?`<span>LEVEL</span><b>${sy.unlocked||1}/14</b>`:'<span>NEW</span>'):(best[g.id]?`<span>BEST</span><b>${best[g.id]}</b>`:'<span>NEW</span>');
+  a.innerHTML=`<div class="ic" style="background:${g.col}"><svg viewBox="0 0 48 48">${g.svg}</svg></div><div><div class="cat" style="color:${g.col}">${g.cat}</div><h3>${g.name}</h3><p>${g.text}</p></div><div class="best">${b}</div>`;
+  list.appendChild(a)});
+// day streak from play history
+const h=Brain.load('history',{}),days=new Set();Object.values(h).flat().forEach(x=>days.add(new Date(x.d).toDateString()));
+let n=0,d=new Date();if(!days.has(d.toDateString()))d.setDate(d.getDate()-1);while(days.has(d.toDateString())){n++;d.setDate(d.getDate()-1)}
+document.getElementById('days').textContent=n;
+</script></body></html>

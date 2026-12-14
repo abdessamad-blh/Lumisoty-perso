@@ -1,0 +1,94 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Bounce Recall</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+<style>
+:root{--accent:#c8a6ff}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
+.info{text-align:center;color:var(--dim);margin:0;min-height:1.4em;font-weight:500}
+</style></head><body>
+<div class="app">
+  <div class="top"><a class="iconbtn" href="../index.html" aria-label="Back to games">‹</a>
+    <div class="stats"><div class="stat">TRIAL<b id="trial">1/10</b></div><div class="stat">BUMPERS<b id="bump">2</b></div><div class="stat">SCORE<b id="score">0</b></div></div>
+    <button class="iconbtn" id="mute" type="button"></button></div>
+  <div class="stage" id="stage"><canvas id="cv"></canvas><div class="toast" id="toast"></div></div>
+  <p class="info" id="info">&nbsp;</p>
+</div>
+<script src="../shared.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage'),TRIALS=10;Brain.muteButton($('mute'));
+let W,H,dpr,ox,oy,cell,S=null,T=null,raf=0;
+const sizeFor=k=>k<=4?5:k<=7?6:7;
+function geo(){const r=stage.getBoundingClientRect();dpr=Math.min(3,devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;
+  const n=T?T.n:5,side=Math.min(W,H)-8;cell=side/(n+2);ox=(W-cell*n)/2;oy=(H-cell*n)/2}
+addEventListener('resize',()=>{geo()});
+const cx=c=>ox+(c+.5)*cell,cy=r=>oy+(r+.5)*cell;
+function makeTrial(k){const n=sizeFor(k);for(let tries=0;tries<400;tries++){
+  const grid={};const cells=[];for(let r=0;r<n;r++)for(let c=0;c<n;c++)cells.push([r,c]);cells.sort(()=>Math.random()-.5);
+  cells.slice(0,k).forEach(([r,c])=>grid[r+','+c]=Math.random()<.5?'/':'\\');
+  const side=Math.random()*4|0,i=Math.random()*n|0;const entry=[[-1,i,1,0],[i,n,0,-1],[n,i,-1,0],[i,-1,0,1]][side];
+  let [r,c,dr,dc]=entry;const pts=[[r,c]],hits=[];let steps=0;
+  while(steps++<200){r+=dr;c+=dc;if(r<0||c<0||r>=n||c>=n)break;const d=grid[r+','+c];if(d){hits.push(r+','+c);pts.push([r,c]);if(d==='/')[dr,dc]=[-dc,-dr];else[dr,dc]=[dc,dr]}}
+  if(steps>=200)continue;pts.push([r,c]);if(hits.length<Math.min(2,k))continue;
+  if(r===entry[0]&&c===entry[1]&&Math.random()<.7)continue;
+  return{n,grid,entry,pts,hits,exit:[r,c]}}}
+function slots(n){const s=[];for(let i=0;i<n;i++)s.push([-1,i],[n,i],[i,-1],[i,n]);return s}
+function draw(now){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);if(!T){raf=requestAnimationFrame(draw);return}
+  const n=T.n;
+  // board
+  ctx.fillStyle='#1c2a3c';ctx.beginPath();ctx.roundRect(ox-6,oy-6,cell*n+12,cell*n+12,14);ctx.fill();
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){ctx.fillStyle=(r+c)%2?'#22344a':'#26394f';ctx.beginPath();ctx.roundRect(ox+c*cell+2,oy+r*cell+2,cell-4,cell-4,6);ctx.fill()}
+  // slots
+  const showSlots=T.phase==='guess'||T.phase==='reveal';
+  slots(n).forEach(([r,c])=>{const isEntry=r===T.entry[0]&&c===T.entry[1];if(isEntry)return;let col='rgba(200,166,255,.25)',rad=cell*.16;
+    if(showSlots){col='rgba(200,166,255,.55)';rad=cell*.2}
+    if(T.pick&&T.pick[0]===r&&T.pick[1]===c){col=T.phase==='reveal'?(T.good?'#5ad19a':'#ff6b6b'):'#c8a6ff';rad=cell*.26}
+    if(T.phase==='reveal'&&T.done&&!T.good&&T.exit[0]===r&&T.exit[1]===c){col='#5ad19a';rad=cell*.26}
+    ctx.fillStyle=col;ctx.beginPath();ctx.arc(cx(c),cy(r),rad,0,7);ctx.fill()});
+  // bumpers
+  const vis=T.phase==='memo'?1:T.phase==='reveal'?Math.min(1,(now-T.revealAt)/250):Math.max(0,1-(now-T.hideAt)/220);
+  if(vis>0)for(const key in T.grid){const[r,c]=key.split(',').map(Number),d=T.grid[key],x=cx(c),y=cy(r),h=cell*.36;
+    const lit=T.lit&&T.lit[key]?Math.max(0,1-(now-T.lit[key])/400):0;
+    ctx.save();ctx.globalAlpha=vis;ctx.lineCap='round';ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=cell*.16;ctx.beginPath();
+    if(d==='/'){ctx.moveTo(x-h+2,y+h+3);ctx.lineTo(x+h+2,y-h+3)}else{ctx.moveTo(x-h+2,y-h+3);ctx.lineTo(x+h+2,y+h+3)}ctx.stroke();
+    ctx.strokeStyle=lit?`rgb(255,${200+55*lit|0},${120+135*lit|0})`:'#ffb547';ctx.lineWidth=cell*(.14+lit*.06);ctx.beginPath();
+    if(d==='/'){ctx.moveTo(x-h,y+h);ctx.lineTo(x+h,y-h)}else{ctx.moveTo(x-h,y-h);ctx.lineTo(x+h,y+h)}ctx.stroke();ctx.restore()}
+  // entry launcher
+  const[er,ec,dr,dc]=T.entry,ex=cx(ec),ey=cy(er);ctx.save();ctx.translate(ex,ey);ctx.rotate(Math.atan2(dr,dc));
+  ctx.fillStyle='#c8a6ff';ctx.beginPath();ctx.moveTo(cell*.32,0);ctx.lineTo(-cell*.12,-cell*.24);ctx.lineTo(-cell*.12,cell*.24);ctx.closePath();ctx.fill();ctx.restore();
+  // ball
+  let bx=ex,by=ey;
+  if(T.phase==='reveal'){const pts=T.pts.map(([r,c])=>[cx(c),cy(r)]);const segs=[];let tot=0;for(let i=1;i<pts.length;i++){const l=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);segs.push(l);tot+=l}
+    const speed=cell*7.5;let d=Math.min(tot,(now-T.revealAt-250)/1000*speed);if(d<0)d=0;
+    let acc=0,i=0;for(;i<segs.length;i++){if(acc+segs[i]>=d)break;acc+=segs[i]}i=Math.min(i,segs.length-1);const t=segs[i]?(d-acc)/segs[i]:1;
+    bx=pts[i][0]+(pts[i+1][0]-pts[i][0])*t;by=pts[i][1]+(pts[i+1][1]-pts[i][1])*t;
+    T.trail.push([bx,by]);if(T.trail.length>14)T.trail.shift();
+    // light bumpers passed
+    T.pts.slice(1,i+1).forEach(([r,c])=>{const k=r+','+c;if(T.grid[k]&&!T.lit[k]){T.lit[k]=now;Brain.tone(500+Object.keys(T.lit).length*80,.07,'triangle',.1)}});
+    if(d>=tot&&!T.done){T.done=true;T.onDone()}}
+  if(T.trail)T.trail.forEach((p,j)=>{ctx.fillStyle=`rgba(255,255,255,${j/T.trail.length*.35})`;ctx.beginPath();ctx.arc(p[0],p[1],cell*.13*(j/T.trail.length),0,7);ctx.fill()});
+  ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.arc(bx+2,by+3,cell*.15,0,7);ctx.fill();
+  const g=ctx.createRadialGradient(bx-cell*.05,by-cell*.05,1,bx,by,cell*.16);g.addColorStop(0,'#fff');g.addColorStop(1,'#cfd8e6');ctx.fillStyle=g;ctx.beginPath();ctx.arc(bx,by,cell*.15,0,7);ctx.fill();
+  raf=requestAnimationFrame(draw)}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function trial(){if(S.i>=TRIALS)return finish();const k=S.k;T={...makeTrial(k),phase:'memo',trail:[],lit:{}};geo();
+  $('trial').textContent=(S.i+1)+'/'+TRIALS;$('bump').textContent=k;$('info').textContent='Memorize the bumpers';Brain.sfx.flip();
+  await wait(1300+k*380);T.phase='guess';T.hideAt=performance.now();$('info').textContent='Where will the ball come out? Tap an exit.';
+  const pick=await new Promise(res=>{T.onPick=res});T.pick=pick;Brain.sfx.tap();
+  T.good=pick[0]===T.exit[0]&&pick[1]===T.exit[1];await wait(250);T.phase='reveal';T.revealAt=performance.now();
+  await new Promise(res=>T.onDone=res);
+  if(T.good){S.score+=20*k;S.k=Math.min(12,k+1);S.right++;Brain.sfx.good();Brain.toast($('toast'),'Correct! +1 bumper');$('info').textContent='Correct'}
+  else{S.k=Math.max(1,k-1);Brain.sfx.bad();Brain.vibrate(50);$('info').textContent='The green dot was the exit'}
+  $('score').textContent=S.score;S.max=Math.max(S.max,k);S.i++;await wait(1200);trial()}
+cv.addEventListener('pointerdown',e=>{if(!T||T.phase!=='guess'||!T.onPick)return;const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  let best=null,bd=cell*.7;slots(T.n).forEach(([sr,sc])=>{if(sr===T.entry[0]&&sc===T.entry[1])return;const d=Math.hypot(cx(sc)-x,cy(sr)-y);if(d<bd){bd=d;best=[sr,sc]}});
+  if(best){const f=T.onPick;T.onPick=null;f(best)}});
+function start(){S={i:0,k:2,score:0,right:0,max:2};$('score').textContent=0;trial()}
+function finish(){const r=Brain.best('bounce',S.score);r.isNew?Brain.sfx.win():Brain.sfx.end();$('info').innerHTML='&nbsp;';
+  Brain.panel(stage,{tag:r.isNew?'NEW BEST':'BEST '+r.best,title:'Done',big:S.score,text:`${S.right} of ${TRIALS} exits predicted. Hardest board: ${S.max} bumpers.`,primary:['Play again',start],secondary:['All games',()=>location.href='../index.html']})}
+T={...makeTrial(3),phase:'memo',trail:[],lit:{}};geo();raf=requestAnimationFrame(draw);
+Brain.panel(stage,{tag:'MEMORY + LOGIC',title:'Bounce Recall',text:'Memorize where the bumpers are. They disappear, then a ball launches from the arrow and turns at each bumper. Tap where it will leave the board.',primary:['Start',start]});
+})();
+</script></body></html>

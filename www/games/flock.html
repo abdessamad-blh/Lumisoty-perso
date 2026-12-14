@@ -1,0 +1,78 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Flock</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+<style>
+:root{--accent:#7fd3ff;--sky1:#1d3550;--sky2:#2f5a7d}
+.stage{background:linear-gradient(180deg,var(--sky1),var(--sky2));border-radius:18px;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.pad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,52px);gap:8px;justify-content:center;padding-bottom:4px}
+.pad button{border:0;border-radius:14px;background:var(--card);color:var(--ink);font:700 1.5rem var(--face);cursor:pointer;transition:transform .08s,background .15s}
+.pad button:active{transform:scale(.93);background:var(--line)}
+.pad .u{grid-column:2;grid-row:1}.pad .l{grid-column:1;grid-row:2}.pad .d{grid-column:2;grid-row:2}.pad .r{grid-column:3;grid-row:2}
+.hint{color:var(--dim);text-align:center;font-size:.85rem;margin:0}
+</style></head><body>
+<div class="app">
+  <div class="top"><a class="iconbtn" href="../index.html" aria-label="Back to games">‹</a>
+    <div class="stats"><div class="stat">TIME<b id="time">0:45</b></div><div class="stat">SCORE<b id="score">0</b></div><div class="stat">×<b id="mult">1</b></div></div>
+    <button class="iconbtn" id="mute" type="button"></button></div>
+  <div class="stage" id="stage"><canvas id="cv"></canvas><div class="toast" id="toast"></div></div>
+  <p class="hint">Swipe, use the arrows, or your keyboard. Only the <b>middle</b> bird counts.</p>
+  <div class="pad"><button class="u" data-d="up" type="button" aria-label="Up">↑</button><button class="l" data-d="left" type="button" aria-label="Left">←</button><button class="d" data-d="down" type="button" aria-label="Down">↓</button><button class="r" data-d="right" type="button" aria-label="Right">→</button></div>
+</div>
+<script src="../shared.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage');
+Brain.muteButton($('mute'));
+const DIRS={right:0,down:Math.PI/2,left:Math.PI,up:-Math.PI/2},KEYS=Object.keys(DIRS);
+const FORMS={line:[[-2,0],[-1,0],[0,0],[1,0],[2,0]],column:[[0,-2],[0,-1],[0,0],[0,1],[0,2]],plus:[[0,-1],[-1,0],[0,0],[1,0],[0,1]],
+  vee:[[-2,-1],[-1,-.5],[0,0],[1,-.5],[2,-1]],x:[[-1,-1],[1,-1],[0,0],[-1,1],[1,1]],diag:[[-2,-2],[-1,-1],[0,0],[1,1],[2,2]]};
+let W=0,H=0,dpr=1,S=null,raf=0,clouds=[];
+function fit(){const r=stage.getBoundingClientRect();dpr=Math.min(3,devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;
+  clouds=Array.from({length:6},(_,i)=>({x:Math.random()*W,y:Math.random()*H,r:30+Math.random()*50,v:6+Math.random()*10}))}
+addEventListener('resize',fit);fit();
+const ease=t=>1-Math.pow(1-t,3);
+function newFlock(){const lvl=S.correct;const forms=Object.keys(FORMS).slice(0,Math.min(6,2+Math.floor(lvl/4)));const f=forms[Math.random()*forms.length|0];
+  const target=KEYS[Math.random()*4|0];const incong=Math.random()<Math.min(.75,.35+lvl*.03);
+  let flank=target;if(incong){const others=KEYS.filter(k=>k!==target);flank=others[Math.random()*3|0]}
+  const sp=Math.min(W,H)/9.5;const drift=lvl>6?{x:(Math.random()-.5)*Math.min(60,lvl*3),y:(Math.random()-.5)*Math.min(40,lvl*2)}:{x:0,y:0};
+  const cx=W/2+(Math.random()-.5)*W*(lvl>3?.3:0),cy=H/2+(Math.random()-.5)*H*(lvl>3?.3:0);
+  S.flock={birds:FORMS[f].map(([dx,dy],i)=>({dx:dx*sp,dy:dy*sp,dir:i===2?target:flank,ph:Math.random()*6})),cx,cy,drift,target,born:performance.now(),size:sp*.55,out:null}}
+function bird(x,y,ang,size,flap,alpha){ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.rotate(ang);const s=size;
+  ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(3,s*.9,s*.9,s*.22,0,0,7);ctx.fill();
+  const w=Math.sin(flap)*.6;ctx.fillStyle='#e9eef3';
+  ctx.beginPath();ctx.moveTo(-s*.2,0);ctx.quadraticCurveTo(-s*.5,-s*(1.1+w),-s*.95,-s*(1.05+w));ctx.quadraticCurveTo(-s*.3,-s*.4,s*.2,-s*.1);ctx.fill();
+  ctx.beginPath();ctx.moveTo(-s*.2,0);ctx.quadraticCurveTo(-s*.5,s*(1.1+w),-s*.95,s*(1.05+w));ctx.quadraticCurveTo(-s*.3,s*.4,s*.2,s*.1);ctx.fill();
+  ctx.fillStyle='#ffffff';ctx.beginPath();ctx.ellipse(0,0,s*.95,s*.34,0,0,7);ctx.fill();
+  ctx.beginPath();ctx.moveTo(-s*.8,0);ctx.lineTo(-s*1.35,-s*.3);ctx.lineTo(-s*1.2,0);ctx.lineTo(-s*1.35,s*.3);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#ffb547';ctx.beginPath();ctx.moveTo(s*.9,-s*.1);ctx.lineTo(s*1.3,0);ctx.lineTo(s*.9,s*.1);ctx.fill();
+  ctx.fillStyle='#1b2733';ctx.beginPath();ctx.arc(s*.55,-s*.1,s*.09,0,7);ctx.fill();ctx.restore()}
+function frame(now){const dt=Math.min(.05,(now-(S.last||now))/1000);S.last=now;
+  if(S.running){S.t-=dt;$('time').textContent=Brain.fmt(S.t);if(S.t<=0)return finish()}
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='rgba(255,255,255,.06)';clouds.forEach(c=>{c.x+=c.v*dt;if(c.x-c.r*2>W)c.x=-c.r*2;ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,7);ctx.arc(c.x+c.r*.9,c.y+c.r*.2,c.r*.7,0,7);ctx.arc(c.x-c.r*.9,c.y+c.r*.25,c.r*.6,0,7);ctx.fill()});
+  const F=S.flock;if(F){const age=(now-F.born)/1000;let a=Math.min(1,age/.18),k=.75+.25*ease(a),ox=0,oy=0;
+    F.cx+=F.drift.x*dt;F.cy+=F.drift.y*dt;
+    if(F.out){const t=Math.min(1,(now-F.out.at)/320);a=1-t;if(F.out.good){const ang=DIRS[F.out.dir];ox=Math.cos(ang)*ease(t)*W*.6;oy=Math.sin(ang)*ease(t)*H*.6}
+      else{ox=Math.sin(t*40)*10*(1-t)}if(t>=1){S.flock=null;if(S.running)newFlock()}}
+    F.birds.forEach(b=>bird(F.cx+b.dx*k+ox,F.cy+b.dy*k+oy,DIRS[b.dir],F.size,now/90+b.ph,a))}
+  raf=requestAnimationFrame(frame)}
+function answer(dir){const F=S.flock;if(!S.running||!F||F.out)return;const good=dir===F.target;
+  if(good){S.streak++;S.correct++;S.mult=Math.min(5,1+Math.floor(S.streak/4));S.score+=25*S.mult;Brain.sfx.good();Brain.sfx.swoosh()}
+  else{S.streak=0;S.mult=1;S.wrong++;Brain.sfx.bad();Brain.vibrate(50);Brain.toast($('toast'),'Middle bird faced '+F.target)}
+  $('score').textContent=S.score;$('mult').textContent=S.mult;F.out={good,dir:good?dir:F.target,at:performance.now()}}
+document.querySelectorAll('.pad button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();answer(b.dataset.d)}));
+addEventListener('keydown',e=>{const m={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}[e.key];if(m){e.preventDefault();answer(m)}});
+let sx,sy;cv.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY});
+cv.addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx,dy=e.clientY-sy;sx=null;if(Math.hypot(dx,dy)<24)return;answer(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'))});
+function start(){S={t:45,score:0,mult:1,streak:0,correct:0,wrong:0,running:true,last:0,flock:null};$('score').textContent=0;$('mult').textContent=1;fit();newFlock();cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)}
+function finish(){S.running=false;cancelAnimationFrame(raf);const r=Brain.best('flock',S.score);r.isNew?Brain.sfx.win():Brain.sfx.end();
+  const acc=S.correct+S.wrong?Math.round(S.correct/(S.correct+S.wrong)*100):0;
+  Brain.panel(stage,{tag:r.isNew?'NEW BEST':'BEST '+r.best,title:'Time!',big:S.score,text:`${S.correct} correct, ${acc}% accuracy.`,primary:['Play again',start],secondary:['All games',()=>location.href='../index.html']})}
+Brain.onHide(()=>{if(S&&S.running){S.running=false;cancelAnimationFrame(raf);Brain.panel(stage,{title:'Paused',primary:['Resume',()=>{S.running=true;S.last=0;raf=requestAnimationFrame(frame)}]})}});
+S={flock:null,running:false};S.correct=0;newFlock();raf=requestAnimationFrame(frame);
+Brain.panel(stage,{tag:'ATTENTION',title:'Flock',text:'A flock flies by. Point in the direction the middle bird faces and ignore the others. Fast streaks raise your multiplier.',primary:['Start',start]});
+})();
+</script></body></html>
