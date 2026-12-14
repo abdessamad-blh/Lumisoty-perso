@@ -1,0 +1,114 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Recall Deck</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+<style>
+:root{--accent:#ffd166}
+body{overflow-y:auto}
+.app{height:auto;min-height:100%}
+h2{margin:0;font-size:1.5rem}
+.muted{color:var(--dim);margin:0;line-height:1.4}
+.deck{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;background:var(--card);border-radius:16px;padding:14px;animation:fadeUp .35s cubic-bezier(.2,.8,.2,1) both}
+.deck h3{margin:0;font-size:1.1rem}
+.counts{display:flex;gap:10px;font-size:.8rem;font-variant-numeric:tabular-nums;color:var(--dim);margin-top:4px}
+.counts b{color:var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.small{font:700 .9rem var(--face);border:0;border-radius:999px;padding:9px 16px;cursor:pointer;background:var(--line);color:var(--ink)}
+.small.pri{background:var(--accent);color:#1b1b1b}
+.small:disabled{opacity:.4;cursor:default}
+.list{display:grid;gap:10px}
+label{font-size:.75rem;letter-spacing:.12em;font-weight:700;color:var(--dim)}
+textarea,input{width:100%;font:500 1rem var(--face);color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:10px;resize:vertical}
+textarea:focus,input:focus{outline:none;border-color:var(--accent)}
+.form{display:grid;gap:8px;background:var(--card);border-radius:16px;padding:14px}
+/* review */
+.flipwrap{perspective:1200px;width:100%;flex:1;min-height:280px;display:grid}
+.flip{position:relative;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.3,1.25,.5,1);cursor:pointer}
+.flip.show{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:20px;background:#f6f3ea;color:#1d1d1d;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:clamp(1.3rem,5.5vw,1.9rem);font-weight:500;box-shadow:0 8px 0 rgba(0,0,0,.35);overflow:auto;white-space:pre-wrap}
+.face.back{transform:rotateY(180deg)}
+.face small{position:absolute;top:14px;font-size:.7rem;letter-spacing:.14em;color:#8a8577;font-weight:700}
+.slideout{animation:out .28s cubic-bezier(.4,0,.6,1) forwards}
+@keyframes out{to{transform:translateY(-30px) scale(.94);opacity:0}}
+.grades{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.grades button{border:0;border-radius:14px;padding:12px 0 10px;font:700 1rem var(--face);cursor:pointer;color:#1b1b1b;display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .08s}
+.grades button:active{transform:scale(.95)}
+.grades small{font-weight:500;font-size:.72rem;opacity:.75}
+.g0{background:#ff8f8f}.g1{background:#ffc078}.g2{background:#7fe0a8}.g3{background:#7fd3ff}
+.reveal{width:100%}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.confirm{background:var(--card);border-radius:12px;padding:10px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+</style></head><body>
+<div class="app" id="app"></div>
+<script src="../shared.js"></script>
+<script>
+(()=>{
+// Spaced repetition (SM-2 style). Each card: {id,f,b,due,ivl(days),ef,reps,lapses}
+const app=document.getElementById('app'),DAY=864e5;
+let db=Brain.load('decks',null);
+if(!db){const now=Date.now(),mk=(f,b)=>({id:Math.random().toString(36).slice(2),f,b,due:now,ivl:0,ef:2.5,reps:0,lapses:0});
+  db=[{id:'ex',name:'Example: how this works',cards:[mk('What does spaced repetition do?','Shows each card right before you would forget it, so reviews get further apart.'),
+  mk('Which button when you forgot?','Again. The card comes back in a minute and its interval resets.'),mk('How many new cards per day?','Start with 10 to 20. Reviews pile up if you add too many.'),
+  mk('Darija: "shukran"','Thank you'),mk('SQL: which clause filters groups?','HAVING (WHERE filters rows before grouping).')]}];save()}
+function save(){Brain.save('decks',db)}
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const due=d=>d.cards.filter(c=>c.due<=Date.now());
+const fmtIvl=ms=>ms<36e5?Math.max(1,Math.round(ms/6e4))+'m':ms<DAY?Math.round(ms/36e5)+'h':ms<30*DAY?Math.round(ms/DAY)+'d':ms<365*DAY?Math.round(ms/(30*DAY))+'mo':(ms/(365*DAY)).toFixed(1)+'y';
+function schedule(c,g){// g: 0 again,1 hard,2 good,3 easy → returns new fields
+  let{ivl,ef,reps,lapses}=c;const now=Date.now();
+  if(g===0){return{ivl:0,ef:Math.max(1.3,ef-.2),reps:0,lapses:lapses+1,due:now+1000}}
+  if(reps===0){ivl=g===1?.5:g===2?1:4}else if(reps===1){ivl=g===1?Math.max(1,ivl*1.2):g===2?3:6}
+  else{ivl=g===1?ivl*1.2:g===2?ivl*ef:ivl*ef*1.3}
+  ef=Math.max(1.3,ef+(g===1?-.15:g===3?.15:0));return{ivl,ef,reps:reps+1,lapses,due:now+ivl*DAY}}
+function home(){const total=db.reduce((a,d)=>a+due(d).length,0);
+  app.innerHTML=`<div class="top"><a class="iconbtn" href="../index.html" aria-label="Back to games">‹</a><h2>Recall Deck</h2><button class="iconbtn" id="mute" type="button"></button></div>
+  <p class="muted">${total?`<b style="color:var(--accent)">${total}</b> cards due today. Review them daily, it takes a few minutes.`:'Nothing due. Come back tomorrow, or add cards.'}</p>
+  <div class="list" id="decks"></div>
+  <div class="form"><label for="newdeck">NEW DECK</label><div class="row" style="flex-wrap:nowrap"><input id="newdeck" placeholder="e.g. English vocabulary"><button class="small pri" id="mk" type="button">Create</button></div></div>`;
+  Brain.muteButton(document.getElementById('mute'));
+  const L=document.getElementById('decks');db.forEach((d,i)=>{const n=due(d).length,learned=d.cards.filter(c=>c.ivl>=21).length;const el=document.createElement('div');el.className='deck';el.style.animationDelay=i*50+'ms';
+    el.innerHTML=`<div><h3>${esc(d.name)}</h3><div class="counts"><span><b>${n}</b> due</span><span>${d.cards.length} cards</span><span>${learned} mastered</span></div></div>
+    <div class="row"><button class="small" data-a="edit" type="button">Cards</button><button class="small pri" data-a="go" type="button" ${n?'':'disabled'}>Study</button></div>`;
+    el.querySelector('[data-a=go]').onclick=()=>review(d);el.querySelector('[data-a=edit]').onclick=()=>edit(d);L.appendChild(el)});
+  document.getElementById('mk').onclick=()=>{const v=document.getElementById('newdeck').value.trim();if(!v)return;const d={id:Math.random().toString(36).slice(2),name:v,cards:[]};db.push(d);save();edit(d)}}
+function edit(d){app.innerHTML=`<div class="top"><button class="iconbtn" id="bk" type="button" aria-label="Back">‹</button><h2>${esc(d.name)}</h2><span style="width:44px"></span></div>
+  <div class="form"><label for="f">FRONT (QUESTION)</label><textarea id="f" rows="2"></textarea><label for="b">BACK (ANSWER)</label><textarea id="b" rows="2"></textarea>
+  <div class="row"><button class="small pri" id="add" type="button">Add card</button></div></div>
+  <div class="form"><label for="bulk">ADD MANY: ONE CARD PER LINE, "question ; answer"</label><textarea id="bulk" rows="3" placeholder="bonjour ; hello&#10;merci ; thank you"></textarea><div class="row"><button class="small" id="addbulk" type="button">Add all</button></div></div>
+  <p class="muted" id="cnt"></p><div class="list" id="cl"></div>
+  <div class="confirm"><span class="muted">Delete this whole deck?</span><button class="small" id="del" type="button">Delete deck</button></div>`;
+  const now=Date.now(),mk=(f,b)=>({id:Math.random().toString(36).slice(2),f,b,due:now,ivl:0,ef:2.5,reps:0,lapses:0});
+  const render=()=>{document.getElementById('cnt').textContent=d.cards.length+' cards';const cl=document.getElementById('cl');cl.innerHTML='';
+    d.cards.slice().reverse().forEach(c=>{const el=document.createElement('div');el.className='deck';el.innerHTML=`<div><h3 style="font-size:1rem">${esc(c.f)}</h3><p class="muted" style="font-size:.85rem">${esc(c.b)}</p><div class="counts">${c.reps?'next in '+fmtIvl(Math.max(0,c.due-Date.now())):'new'}</div></div><button class="small" type="button" aria-label="Delete card">✕</button>`;
+      el.querySelector('button').onclick=()=>{d.cards=d.cards.filter(x=>x!==c);save();render()};cl.appendChild(el)})};
+  document.getElementById('bk').onclick=home;
+  document.getElementById('add').onclick=()=>{const f=document.getElementById('f'),b=document.getElementById('b');if(!f.value.trim()||!b.value.trim())return;d.cards.push(mk(f.value.trim(),b.value.trim()));f.value='';b.value='';f.focus();save();render();Brain.sfx.tap()};
+  document.getElementById('addbulk').onclick=()=>{const t=document.getElementById('bulk');t.value.split('\n').forEach(l=>{const i=l.indexOf(';');if(i>0){const f=l.slice(0,i).trim(),b=l.slice(i+1).trim();if(f&&b)d.cards.push(mk(f,b))}});t.value='';save();render();Brain.sfx.good()};
+  let armed=false;document.getElementById('del').onclick=e=>{if(!armed){armed=true;e.target.textContent='Tap again to delete';return}db=db.filter(x=>x!==d);save();home()};
+  render()}
+function review(d){const queue=due(d).sort(()=>Math.random()-.5).slice(0,50);let i=0,done=0;
+  app.innerHTML=`<div class="top"><button class="iconbtn" id="bk" type="button" aria-label="Back">‹</button><div class="stats"><div class="stat">LEFT<b id="left">0</b></div><div class="stat">DONE<b id="done">0</b></div></div><span style="width:44px"></span></div>
+  <div class="bar"><i id="bar" style="width:0"></i></div>
+  <div class="flipwrap"><div class="flip" id="flip"><div class="face front"><small>QUESTION</small><span id="qf"></span></div><div class="face back"><small>ANSWER</small><span id="qb"></span></div></div></div>
+  <div id="ctl"></div>`;
+  document.getElementById('bk').onclick=home;const flip=document.getElementById('flip'),ctl=document.getElementById('ctl');
+  function show(){if(i>=queue.length){const more=due(d).length;Brain.sfx.win();app.querySelector('.flipwrap').innerHTML=`<div class="face" style="position:relative;animation:fadeUp .4s"><small>FINISHED</small>${done} reviews done.<br>${more?more+' cards to repeat (the ones you missed).':'Nothing left for today.'}</div>`;
+      ctl.innerHTML=`<div class="row" style="justify-content:center">${more?'<button class="btn" id="again" type="button">Repeat missed</button>':''}<button class="btn ghost" id="hm" type="button">Done</button></div>`;
+      document.getElementById('hm').onclick=home;if(more)document.getElementById('again').onclick=()=>review(d);return}
+    const c=queue[i];flip.classList.remove('show','slideout');document.getElementById('qf').textContent=c.f;document.getElementById('qb').textContent=c.b;
+    document.getElementById('left').textContent=queue.length-i;document.getElementById('done').textContent=done;document.getElementById('bar').style.width=(i/queue.length*100)+'%';
+    ctl.innerHTML='<button class="btn reveal" id="rv" type="button">Show answer</button>';
+    const rv=()=>{flip.classList.add('show');Brain.sfx.flip();const labels=['Again','Hard','Good','Easy'];
+      ctl.innerHTML='<div class="grades">'+labels.map((l,g)=>{const n=schedule(c,g);return`<button class="g${g}" data-g="${g}" type="button">${l}<small>${fmtIvl(n.due-Date.now())}</small></button>`}).join('')+'</div>';
+      ctl.querySelectorAll('button').forEach(b=>b.onclick=()=>grade(+b.dataset.g))};
+    document.getElementById('rv').onclick=rv;flip.onclick=()=>{if(!flip.classList.contains('show'))rv()}}
+  function grade(g){const c=queue[i];Object.assign(c,schedule(c,g));save();done++;g===0?Brain.sfx.bad():Brain.sfx.tap();
+    Brain.best('cards',0);flip.classList.add('slideout');i++;setTimeout(show,260)}
+  addEventListener('keydown',function k(e){if(!document.getElementById('flip')){removeEventListener('keydown',k);return}
+    if(e.key===' '){e.preventDefault();document.getElementById('rv')?.click()}const n=+e.key;if(n>=1&&n<=4)ctl.querySelector(`[data-g="${n-1}"]`)?.click()});
+  show()}
+home();
+})();
+</script></body></html>

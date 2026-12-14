@@ -6,6 +6,7 @@
 /* Layout: one-screen game. Menu (level grid) and play (HUD + fitted canvas board) swap in place */
 :root{--bg:#2f5a43;--deep:#1d3a2b;--panel:rgba(16,34,25,.55);--ink:#f4f1e4;--dim:#b9cdb9;--go:#f07b4f;
 --face:"Fredoka",ui-rounded,system-ui,sans-serif;color-scheme:dark}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:radial-gradient(ellipse at 50% 30%,#3a6b50,var(--bg) 60%,var(--deep));color:var(--ink);font-family:var(--face);
 padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px;box-sizing:border-box;overflow:hidden;user-select:none;-webkit-user-select:none}

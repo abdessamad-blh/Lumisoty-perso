@@ -2,6 +2,7 @@
 :root{--bg:#121b26;--bg2:#1a2635;--card:#223146;--line:#2f4259;--ink:#f3f1ea;--dim:#9fb0c3;--good:#5ad19a;--bad:#ff6b6b;--accent:#ffb547;
 --face:"Fredoka",ui-rounded,system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:radial-gradient(ellipse at 50% -10%,var(--bg2),var(--bg) 70%);color:var(--ink);font-family:var(--face);
 padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));

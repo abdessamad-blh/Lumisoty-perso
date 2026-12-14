@@ -5,20 +5,26 @@
 <link rel="stylesheet" href="../shared.css">
 <style>
 :root{--accent:#7fd3ff;--sky1:#1d3550;--sky2:#2f5a7d}
-.stage{background:linear-gradient(180deg,var(--sky1),var(--sky2));border-radius:18px;overflow:hidden}
+.app{position:relative}
+.stage{position:fixed;inset:0;background:linear-gradient(180deg,var(--sky1),var(--sky2));overflow:hidden;z-index:0}
+.top{position:relative;z-index:6}
+.top .iconbtn,.top .stat{background:rgba(18,27,38,.55);backdrop-filter:blur(6px)}
+.hint{position:relative;z-index:6;margin-top:auto}
+.app.playing .hint{opacity:0;transition:opacity .4s}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-.pad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,52px);gap:8px;justify-content:center;padding-bottom:4px}
-.pad button{border:0;border-radius:14px;background:var(--card);color:var(--ink);font:700 1.5rem var(--face);cursor:pointer;transition:transform .08s,background .15s}
+.pad{position:relative;z-index:6;display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,52px);gap:8px;justify-content:center;padding-bottom:4px}
+.pad button{border:0;border-radius:14px;background:rgba(18,27,38,.38);backdrop-filter:blur(4px);color:var(--ink);font:700 1.5rem var(--face);cursor:pointer;transition:transform .08s,background .15s}
 .pad button:active{transform:scale(.93);background:var(--line)}
 .pad .u{grid-column:2;grid-row:1}.pad .l{grid-column:1;grid-row:2}.pad .d{grid-column:2;grid-row:2}.pad .r{grid-column:3;grid-row:2}
-.hint{color:var(--dim);text-align:center;font-size:.85rem;margin:0}
+.hint{color:var(--dim);text-align:center;font-size:.85rem;margin:auto 0 0}
+.pad{margin-bottom:8px}
 </style></head><body>
 <div class="app">
   <div class="top"><a class="iconbtn" href="../index.html" aria-label="Back to games">‹</a>
     <div class="stats"><div class="stat">TIME<b id="time">0:45</b></div><div class="stat">SCORE<b id="score">0</b></div><div class="stat">×<b id="mult">1</b></div></div>
     <button class="iconbtn" id="mute" type="button"></button></div>
   <div class="stage" id="stage"><canvas id="cv"></canvas><div class="toast" id="toast"></div></div>
-  <p class="hint">Swipe, use the arrows, or your keyboard. Only the <b>middle</b> bird counts.</p>
+  <p class="hint" id="hint">Swipe, use the arrows, or your keyboard. Only the <b>middle</b> bird counts.</p>
   <div class="pad"><button class="u" data-d="up" type="button" aria-label="Up">↑</button><button class="l" data-d="left" type="button" aria-label="Left">←</button><button class="d" data-d="down" type="button" aria-label="Down">↓</button><button class="r" data-d="right" type="button" aria-label="Right">→</button></div>
 </div>
 <script src="../shared.js"></script>
@@ -67,7 +73,7 @@ document.querySelectorAll('.pad button').forEach(b=>b.addEventListener('pointerd
 addEventListener('keydown',e=>{const m={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}[e.key];if(m){e.preventDefault();answer(m)}});
 let sx,sy;cv.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY});
 cv.addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx,dy=e.clientY-sy;sx=null;if(Math.hypot(dx,dy)<24)return;answer(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'))});
-function start(){S={t:45,score:0,mult:1,streak:0,correct:0,wrong:0,running:true,last:0,flock:null};$('score').textContent=0;$('mult').textContent=1;fit();newFlock();cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)}
+function start(){document.querySelector('.app').classList.add('playing');S={t:45,score:0,mult:1,streak:0,correct:0,wrong:0,running:true,last:0,flock:null};$('score').textContent=0;$('mult').textContent=1;fit();newFlock();cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)}
 function finish(){S.running=false;cancelAnimationFrame(raf);const r=Brain.best('flock',S.score);r.isNew?Brain.sfx.win():Brain.sfx.end();
   const acc=S.correct+S.wrong?Math.round(S.correct/(S.correct+S.wrong)*100):0;
   Brain.panel(stage,{tag:r.isNew?'NEW BEST':'BEST '+r.best,title:'Time!',big:S.score,text:`${S.correct} correct, ${acc}% accuracy.`,primary:['Play again',start],secondary:['All games',()=>location.href='../index.html']})}

@@ -46,11 +46,14 @@ const GAMES=[
  {id:'ink',href:'games/ink.html',name:'Ink Clash',cat:'FOCUS',col:'#ff8fb1',text:'Does the meaning match the ink color?',
   svg:'<rect x="4" y="12" width="18" height="24" rx="4" fill="#fff"/><rect x="26" y="12" width="18" height="24" rx="4" fill="#fff"/><rect x="8" y="22" width="10" height="4" rx="2" fill="#333"/><rect x="30" y="22" width="10" height="4" rx="2" fill="#2f6fe0"/>'},
  {id:'bounce',href:'games/bounce.html',name:'Bounce Recall',cat:'MEMORY + LOGIC',col:'#c8a6ff',text:'Remember the bumpers and predict where the ball exits.',
-  svg:'<path d="M8 40 L24 24 L40 24" stroke="#fff" stroke-width="3" stroke-dasharray="3 4" fill="none"/><path d="M18 30 L30 18" stroke="#ffb547" stroke-width="5" stroke-linecap="round"/><circle cx="40" cy="24" r="5" fill="#fff"/>'}];
+  svg:'<path d="M8 40 L24 24 L40 24" stroke="#fff" stroke-width="3" stroke-dasharray="3 4" fill="none"/><path d="M18 30 L30 18" stroke="#ffb547" stroke-width="5" stroke-linecap="round"/><circle cx="40" cy="24" r="5" fill="#fff"/>'},
+ {id:'cards',href:'games/cards.html',name:'Recall Deck',cat:'LONG-TERM MEMORY',col:'#ffd166',text:'Flashcards that come back right before you forget them.',
+  svg:'<rect x="10" y="8" width="26" height="32" rx="4" fill="#1b1b1b" opacity=".35" transform="rotate(-8 23 24)"/><rect x="14" y="10" width="26" height="32" rx="4" fill="#fff"/><rect x="19" y="20" width="16" height="3" rx="1.5" fill="#ffb547"/><rect x="19" y="27" width="11" height="3" rx="1.5" fill="#ccc"/>'}];
 const best=Brain.load('best',{});let sy=null;try{sy=JSON.parse(localStorage.getItem('switchyard')||'null')}catch(e){}
 const list=document.getElementById('list');
 GAMES.forEach((g,i)=>{const a=document.createElement('a');a.className='game';a.href=g.href;a.style.animationDelay=i*60+'ms';
-  const b=g.id==='switchyard'?(sy?`<span>LEVEL</span><b>${sy.unlocked||1}/14</b>`:'<span>NEW</span>'):(best[g.id]?`<span>BEST</span><b>${best[g.id]}</b>`:'<span>NEW</span>');
+  const dd=Brain.load('decks',[]).reduce((a,d)=>a+d.cards.filter(c=>c.due<=Date.now()).length,0);
+  const b=g.id==='cards'?`<span>DUE</span><b>${dd||'0'}</b>`:g.id==='switchyard'?(sy?`<span>LEVEL</span><b>${sy.unlocked||1}/14</b>`:'<span>NEW</span>'):(best[g.id]?`<span>BEST</span><b>${best[g.id]}</b>`:'<span>NEW</span>');
   a.innerHTML=`<div class="ic" style="background:${g.col}"><svg viewBox="0 0 48 48">${g.svg}</svg></div><div><div class="cat" style="color:${g.col}">${g.cat}</div><h3>${g.name}</h3><p>${g.text}</p></div><div class="best">${b}</div>`;
   list.appendChild(a)});
 // day streak from play history
