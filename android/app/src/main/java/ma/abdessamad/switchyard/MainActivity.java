@@ -7,7 +7,9 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-  @Override public void onCreate(Bundle b){ super.onCreate(b); immersive(); }
+  @Override public void onCreate(Bundle b){ super.onCreate(b); immersive();
+    try { getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false); } catch (Exception e) {}
+  }
   @Override public void onWindowFocusChanged(boolean f){ super.onWindowFocusChanged(f); if(f) immersive(); }
   private void immersive(){
     WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
